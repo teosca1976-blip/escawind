@@ -55,18 +55,18 @@ let cfg={slots:['m','p','s'],disc:'both'};
 function drawNt(){document.querySelectorAll('[name=sl]').forEach(c=>c.checked=cfg.slots.includes(c.value));document.querySelectorAll('[name=dc]').forEach(c=>c.checked=c.value===cfg.disc);
  const n=cfg.slots.length;$('nts').textContent='Notifiche email · '+(n?n+' al giorno':'nessuna')+' · '+({both:'vento e surf',wind:'solo vento',surf:'solo surf'}[cfg.disc])}
 document.querySelectorAll('[name=sl],[name=dc]').forEach(c=>c.onchange=async()=>{cfg={slots:[...document.querySelectorAll('[name=sl]:checked')].map(x=>x.value),disc:document.querySelector('[name=dc]:checked')?.value||'both'};drawNt();
- try{await api('settings',{method:'POST',body:JSON.stringify(cfg)});$('st').textContent='Preferenze email salvate'}catch(e){$('st').textContent='Salvataggio preferenze non riuscito: '+e.message}});
+ try{await api('settings',{method:'POST',body:JSON.stringify(cfg)});$('st').textContent='Preferenze email salvate'}catch(e){await load();$('st').textContent='Salvataggio preferenze non riuscito: '+e.message}});
 let locs=[],res={},edit=null,tab='Tutte';try{tab=localStorage.getItem('tab')||'Tutte'}catch{}
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const hh=t=>t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,13)+'h';
 async function api(p,o={}){let c='';try{c=localStorage.getItem('code')||''}catch{}
  const r=await fetch('/api/'+p,{...o,headers:{'x-code':c}});
- if(r.status===401){c=prompt('Codice di accesso');if(c){try{localStorage.setItem('code',c)}catch{}return api(p,o)}throw new Error(401)}
+ if(r.status===401){c=prompt('Per modificare serve il codice di accesso');if(c){try{localStorage.setItem('code',c)}catch{}return api(p,o)}throw new Error('serve il codice di accesso')}
  if(!r.ok){let m=r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}return r.json()}
 async function load(){try{const d=await api('data');locs=d.locations;res=d.results;if(d.settings)cfg=d.settings;drawNt();draw()}catch(e){$('st').textContent='Errore: '+e.message}}
 function draw(){const m=$('m');m.replaceChildren();const G=[...new Set(locs.map(l=>l.grp||'Altre'))],gb=$('gb'),tb0=$('tb');if(tab!=='Tutte'&&!G.includes(tab))tab='Tutte';tb0.replaceChildren();
  ['Tutte',...G].forEach(g=>{const n=locs.filter(l=>(g==='Tutte'||(l.grp||'Altre')==g)&&l.on!==false&&res[l.id]?.alert).length,b=el('button','tab'+(g===tab?' sel':''),g+(n?' · '+n:''));b.setAttribute('role','tab');b.setAttribute('aria-selected',g===tab);b.onclick=()=>{tab=g;try{localStorage.setItem('tab',g)}catch{}draw()};tb0.append(b)});
- const V=tab==='Tutte'?G:[tab];gb.replaceChildren();V.forEach(g=>{const L=locs.filter(l=>(l.grp||'Altre')==g),n=L.filter(l=>l.on!==false).length,b=el('button','g',`${g}: ${n}/${L.length} attive`);b.onclick=()=>save(locs.map(l=>(l.grp||'Altre')==g?{...l,on:n==0}:l));gb.append(b)});
+ const V=tab==='Tutte'?G:[tab];gb.replaceChildren();V.forEach(g=>{const L=locs.filter(l=>(l.grp||'Altre')==g),n=L.filter(l=>l.on!==false).length,b=el('button','g',`${g}: ${n}/${L.length} attive`);b.onclick=()=>quick(locs.map(l=>(l.grp||'Altre')==g?{...l,on:n==0}:l));gb.append(b)});
  if(!locs.length){m.append(el('div','empty','Nessuna località. Aggiungine una per avviare i controlli.'));return}
  const ts=Object.values(res).map(r=>r.at).sort().pop();$('st').textContent=ts?'Ultimo controllo '+new Date(ts).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):'Nessun controllo ancora';
  V.forEach(g=>{if(tab==='Tutte')m.append(el('h3','gh',g));locs.filter(l=>(l.grp||'Altre')==g).forEach(l=>{const off=l.on===false,r=off?null:res[l.id],c=el('section','loc'+(r?.alert?' al':'')+(off?' off':'')),top=el('div','top');
@@ -83,16 +83,17 @@ function draw(){const m=$('m');m.replaceChildren();const G=[...new Set(locs.map(
     R=l.kind==='surf'?[['Ora',O[1]],...Wv,['Mare da',x=>ar(x.sd)],...Wd]:[['Ora',O[1]],...Wd,...(/lago/i.test(l.grp||'')?[]:[['Periodo onda s',x=>x.p??'n/d'],['Altezza onda m',x=>x.wh??'n/d']])];
    R.forEach(([n,f],ri)=>{const tr=el('tr');tr.append(el('th',0,n));r.rows.forEach((x,i)=>{const d=el(ri?'td':'th','',null);const v=f(x);d.append(v instanceof Node?v:document.createTextNode(v));d.className='dy'+(days.indexOf(x.t.slice(0,10))%3)+(i&&x.t.slice(0,10)!=r.rows[i-1].t.slice(0,10)?' ds':'');if(ri&&x.ok)d.classList.add('ok');if(n==='Pioggia'&&x.r>0.1)d.classList.add('rn');tr.append(d)});tb.append(tr)});
    sc.append(tb);c.append(sc);if(r.wave)c.append(el('p','meta','Onde: '+(r.wave.model?'modello '+r.wave.model:'nessun dato dal modello marino'+(r.wave.err?' ('+r.wave.err+')':''))))}
-  const a=el('div','act'),tg=el('label','chk'),ck=el('input');ck.type='checkbox';ck.checked=!off;ck.onchange=()=>save(locs.map(x=>x.id===l.id?{...x,on:ck.checked}:x));tg.append(ck,'Includi nei controlli');a.append(tg);const b=el('button','g','Modifica');b.onclick=()=>open(l);const x=el('button','g','Elimina');x.onclick=()=>del(l);a.append(b,x);
+  const a=el('div','act'),tg=el('label','chk'),ck=el('input');ck.type='checkbox';ck.checked=!off;ck.onchange=()=>quick(locs.map(x=>x.id===l.id?{...x,on:ck.checked}:x));tg.append(ck,'Includi nei controlli');a.append(tg);const b=el('button','g','Modifica');b.onclick=()=>open(l);const x=el('button','g','Elimina');x.onclick=()=>del(l);a.append(b,x);
   if(l.wg){const w=el('a',0,'Verifica su Windguru');w.href=l.wg;w.target='_blank';w.rel='noopener';a.append(w)}
   c.append(a);m.append(c)})})}
 function open(l){edit=l;$('dt').textContent=l?'Modifica località':'Nuova località';$('n').value=l?.name||'';$('la').value=l?.lat??'';$('lo').value=l?.lon??'';$('gr').value=l?.grp||'';$('mo').value=l?.model||'meteofrance_arome_france_hd';$('ms').value=l?.minKn??10;$('di').value=l?.dir??'';$('rb').checked=!!l?.rainBlock;$('kd').value=l?.kind==='surf'?'surf':'wind';$('mh').value=l?.minH??1;$('mp').value=l?.minP??6;$('sd').value=l?.sdir??'';$('mk').value=l?.maxKn??15;tk();$('wg').value=l?.wg||'';$('dlg').showModal()}
+async function quick(list){try{await save(list)}catch(e){draw();$('st').textContent='Modifica non salvata: '+e.message}}
 async function save(list){await api('locations',{method:'POST',body:JSON.stringify(list)});locs=list;$('st').textContent='Controllo in corso…';await api('run',{method:'POST'});await load()}
 $('geo').onclick=async()=>{const q=$('n').value.trim();if(!q)return;try{const r=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=it&name='+encodeURIComponent(q))).json(),p=r.results?.[0];if(p){$('la').value=p.latitude;$('lo').value=p.longitude}else alert('Nessun risultato: inserisci le coordinate a mano')}catch{alert('Ricerca non riuscita')}};$('add').onclick=()=>open(null);$('cx').onclick=()=>$('dlg').close();
 $('f').onsubmit=async e=>{const l={id:edit?.id||crypto.randomUUID(),name:$('n').value.trim(),kind:$('kd').value==='surf'?'surf':undefined,grp:$('gr').value.trim()||($('kd').value==='surf'?'Surf':'Altre'),on:edit?edit.on!==false:true,lat:+$('la').value,lon:+$('lo').value,model:$('mo').value,minKn:+$('ms').value,dir:$('di').value===''?'':+$('di').value,rainBlock:$('rb').checked,minH:+$('mh').value,minP:+$('mp').value,sdir:$('sd').value===''?'':+$('sd').value,maxKn:$('mk').value===''?'':+$('mk').value,wg:$('wg').value.trim()};
  try{await save(edit?locs.map(x=>x.id===l.id?l:x):[...locs,l])}catch{$('st').textContent='Salvataggio non riuscito'}};
 async function del(l){if(confirm('Eliminare '+l.name+'?'))try{await save(locs.filter(x=>x.id!==l.id))}catch{$('st').textContent='Eliminazione non riuscita'}}
-$('run').onclick=async()=>{$('st').textContent='Controllo in corso…';try{await api('run',{method:'POST'})}catch{}await load()};
+$('run').onclick=async()=>{$('st').textContent='Controllo in corso…';let er='';try{await api('run',{method:'POST'})}catch(e){er=e.message}await load();if(er)$('st').textContent='Aggiornamento non eseguito: '+er};
 $('tst').onclick=async()=>{$('st').textContent='Invio email di test…';try{await api('test',{method:'POST'});await load();$('st').textContent='Email di test inviata · '+$('st').textContent}catch(e){$('st').textContent='Test non riuscito: '+e.message}};
 load();
 </script></body></html>

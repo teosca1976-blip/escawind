@@ -1,10 +1,11 @@
 import { loadLocs, saveLocs, loadRes, loadSettings, saveSettings, runAll } from './lib.mjs';
 const handler = async (req) => {
+  const p = new URL(req.url).pathname.replace(/^\/api\//, '');
+  // Lettura libera: la dashboard si apre senza codice. Tutto il resto (modifiche, controlli, email) lo richiede
+  if (p === 'data' && req.method === 'GET') return Response.json({ locations: await loadLocs(), results: await loadRes(), settings: await loadSettings() });
   const code = process.env.ACCESS_CODE;
   if (!code) return Response.json({ error: 'ACCESS_CODE non impostato' }, { status: 500 });
   if (req.headers.get('x-code') !== code) return Response.json({ error: 'codice errato' }, { status: 401 });
-  const p = new URL(req.url).pathname.replace(/^\/api\//, '');
-  if (p === 'data') return Response.json({ locations: await loadLocs(), results: await loadRes(), settings: await loadSettings() });
   if (p === 'locations' && req.method === 'POST') {
     const l = await req.json();
     if (!Array.isArray(l)) return Response.json({ error: 'formato non valido' }, { status: 400 });
