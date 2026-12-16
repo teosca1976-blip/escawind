@@ -1,4 +1,4 @@
-import { loadLocs, saveLocs, loadRes, loadSettings, saveSettings, runAll } from './lib.mjs';
+import { loadLocs, saveLocs, loadRes, loadSettings, saveSettings, runAll, withStore } from './lib.mjs';
 const handler = async (req) => {
   const p = new URL(req.url).pathname.replace(/^\/api\//, '');
   // Lettura libera: la dashboard si apre senza codice. Tutto il resto (modifiche, controlli, email) lo richiede
@@ -16,8 +16,9 @@ const handler = async (req) => {
   if (p === 'test' && req.method === 'POST') { await runAll({ test: true }); return Response.json({ ok: 1 }); }
   return Response.json({ error: 'non trovato' }, { status: 404 });
 };
-export default async (req) => {
-  try { return await handler(req); }
+const isPreview = (req, ctx) => ['deploy-preview', 'branch-deploy'].includes(ctx?.deploy?.context) || /^deploy-preview-\d+--/.test(new URL(req.url).hostname);
+export default async (req, ctx) => {
+  try { return await withStore(isPreview(req, ctx), () => handler(req)); }
   catch (e) { console.error(e); return Response.json({ error: String(e.message || e) }, { status: 500 }); }
 };
 export const config = { path: '/api/*' };
