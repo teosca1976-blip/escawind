@@ -78,7 +78,7 @@ async function api(p,o={}){let c='';try{c=localStorage.getItem('code')||''}catch
  const r=await fetch('/api/'+p,{...o,headers:{'x-code':c}});
  if(r.status===401){c=prompt('Per modificare serve il codice di accesso');if(c){try{localStorage.setItem('code',c)}catch{}return api(p,o)}throw new Error('serve il codice di accesso')}
  if(!r.ok){let m=r.status;try{m=(await r.json()).error||m}catch{}throw new Error(m)}return r.json()}
-async function load(){try{const d=await api('data');locs=d.locations;res=d.results;if(d.settings)cfg=d.settings;drawNt();draw()}catch(e){$('st').textContent='Errore: '+e.message}}
+async function load(){if(!locs.length)$('st').textContent='Carico le previsioni…';try{const d=await api('data');locs=d.locations;res=d.results;if(d.settings)cfg=d.settings;drawNt();draw()}catch(e){$('st').textContent='Errore: '+e.message}}
 let day=null;
 // Porta tutte le tabelle all'inizio del giorno scelto
 function goDay(d,smooth){day=d;document.querySelectorAll('#db button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===d));if(!d)return;
