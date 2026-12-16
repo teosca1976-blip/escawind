@@ -211,6 +211,7 @@ export async function runAll({ notify = false, test = false } = {}) {
     const incl = (l) => cfg.discs.includes(kindOf(l));
     // in modalità test si ignora lo stato degli alert già inviati e non lo si modifica
     const prev = test ? {} : await rd('alerts', {}), now = {}, items = { wind: [], surf: [], snow: [] };
+    const today = rome().slice(0, 10), snowDone = !test && (await rd('snowmail', '')) === today; // neve: al massimo un avviso al giorno
     for (const l of locs) {
       if (!incl(l)) { if (prev[l.id]) now[l.id] = prev[l.id]; continue; } // disciplina esclusa: non la segno come già inviata
       if (l.kind === 'snow') {
@@ -220,6 +221,7 @@ export async function runAll({ notify = false, test = false } = {}) {
         const old = (prev[l.id] || '').split(',');
         now[l.id] = [...new Set([...old.filter((d) => d >= rome().slice(0, 10)), ...big])].sort().join();
         if (big.every((d) => old.includes(d))) continue; // avviso solo se compare un nuovo giorno di neve
+        if (snowDone) { if (prev[l.id]) now[l.id] = prev[l.id]; else delete now[l.id]; continue; } // già avvisato oggi: la novità resta in attesa di domani
         items.snow.push(snowText(l, D));
         continue;
       }
@@ -234,7 +236,7 @@ export async function runAll({ notify = false, test = false } = {}) {
       } else items.wind.push(`${l.name} (${l.grp || 'Altre'}): ${when}, vento fino a ${mx('w')} nodi, raffiche fino a ${mx('g')} nodi (${res[l.id].model})`);
     }
     if (test) await mail(items, { test: true });
-    else { await st().setJSON('alerts', now); try { await mail(items); } catch (e) { console.error('mail', e); } }
+    else { await st().setJSON('alerts', now); if (items.snow.length) await st().setJSON('snowmail', today); try { await mail(items); } catch (e) { console.error('mail', e); } }
   }
   return res;
 }
